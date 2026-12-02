@@ -51,6 +51,9 @@ export function AssistantModelPicker({
   const [pending, setPending] = useState<Model | null>(null);
   const models = overview.models.filter((m) => m.id === "materials" || m.external);
   const currentModel = models.find((m) => m.id === current);
+  if (currentModel?.id === "materials" && models.length === 1)
+    return <span>账号记忆检索</span>;
+
   async function select(model: string, externalConsent = false, externalFingerprint?: string) {
     if (
       await action(async () => {

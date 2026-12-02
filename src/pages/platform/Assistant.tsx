@@ -230,7 +230,7 @@ export default function Assistant() {
                   ? "原模型不可用，请重新选择"
                   : externalAvailable
                     ? "本地检索，未调用大模型"
-                    : "当前仅本地检索；外部模型尚未配置或暂不可用"}
+                    : "当前仅在账号内检索，外部生成模型不可用"}
             </span>
           </div>
           {stream.turn?.running ? (

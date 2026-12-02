@@ -167,7 +167,7 @@ export default function Accounts({
               默认模型
               <select
                 value={defaultModel}
-                disabled={!owner}
+                disabled={!owner || (!!defaultChoice && o.models.length === 1)}
                 onChange={(e) => setDefaultModel(e.target.value)}
               >
                 {!defaultChoice && (
@@ -182,9 +182,9 @@ export default function Accounts({
               </select>
             </label>
             {!externalAvailable && (
-              <p className="ep-footnote">外部模型尚未配置或暂不可用。当前可使用账号记忆检索，不会调用外部大模型。</p>
+              <p className="ep-footnote">当前可用的是账号记忆检索，它在平台内查找有权限的记录。</p>
             )}
-            {defaultChoice?.external && (
+            {defaultChoice?.external && defaultChoice.connected && (
               <>
                 <p>
                   之后新建项目使用「{defaultChoice.name}」时，将当前问题、允许的对话历史及获准检索的相关记忆与证据发送给第三方服务
@@ -335,7 +335,7 @@ export default function Accounts({
               <div className="ep-inline-note">原来选择的模型当前不可用，请重新选择。历史回复与调用来源保持原记录。</div>
             )}
             {!externalAvailable && (
-              <div className="ep-inline-note">外部模型尚未配置或暂不可用。当前可使用账号记忆检索，不会调用外部大模型。</div>
+              <div className="ep-inline-note">当前可用的是账号记忆检索，它在平台内查找有权限的记录。</div>
             )}
             <div className="ep-model-list">
               {o.models.map((m) => (
@@ -425,7 +425,7 @@ export default function Accounts({
                 </article>
               ))}
             </div>
-            <div className="ep-setting-row">
+            {(externalAvailable || o.externalConsent[projectId]) && <div className="ep-setting-row">
               <div>
                 <h3>外部服务数据范围</h3>
                 <p>
@@ -452,7 +452,7 @@ export default function Accounts({
                   </button>
                 )}
               </div>
-            </div>
+            </div>}
           </>
         )}
         {section === "billing" && !SANDBOX && <Usage />}

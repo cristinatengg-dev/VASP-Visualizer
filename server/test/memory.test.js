@@ -55,7 +55,7 @@ test("derived model memory describes saved configuration without asserting avail
     answerMode: "model", memoryRefs: [],
   };
   store.update("A", (s) => s.platform.workflows[id].messages.push(historical));
-  for (const modelId of ["hunyuan", "gemini"]) {
+  for (const modelId of ["fixture-adapter", "gemini"]) {
     store.update("A", (s) => { s.platform.models[id] = modelId; });
     const record = m.view("A", id, "owner").items.find((r) => r.id === "auto:model");
     assert.ok(record);

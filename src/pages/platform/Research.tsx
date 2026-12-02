@@ -453,7 +453,7 @@ export default function Research({
                       ? "原模型不可用 · 请重新选择"
                       : o.models.some((m) => m.external && m.connected)
                         ? "账号记忆检索 · 在账号空间处理"
-                        : "当前仅本地检索 · 外部模型尚未配置或暂不可用"}
+                        : "账号内检索 · 外部生成模型不可用"}
                 </Link>
                 {stream.turn?.running ? (
                   <button

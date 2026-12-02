@@ -18,43 +18,43 @@ function importConfig(extra = {}) {
   });
 }
 
-test("config import preserves integrations but never imports Gemini credentials", () => {
+test("config import preserves SMS and knowledge integration settings only", () => {
   const result = importConfig({
-    GEMINI_API_KEY: "legacy-secret-must-not-be-copied",
-    GEMINI_BASE_URL: "https://example.invalid/v1",
-    HUNYUAN_API_KEY: "fictional-hunyuan-key",
-    HUNYUAN_TEXT_MODEL: "hy3",
+    EXTERNAL_MODEL_API_KEY: "unsupported-model-key",
+    OPENALEX_API_KEY: "fixture-knowledge-key",
     ELIANGMAT_ORIGINS: "https://custom.example",
   });
   assert.equal(result.status, 0);
   const env = dotenv.parse(result.stdout);
-  assert.equal(env.HUNYUAN_API_KEY, "fictional-hunyuan-key");
-  assert.equal(env.HUNYUAN_BASE_URL, "https://tokenhub.tencentmaas.com/v1");
-  assert.equal(env.HUNYUAN_TEXT_MODEL, "hy3");
+  assert.equal(env.OPENALEX_API_KEY, "fixture-knowledge-key");
   assert.equal(env.ELIANGMAT_ORIGINS, "https://custom.example");
   assert.equal(env.TENCENT_SMS_TEMPLATE_ID, sms.TENCENT_SMS_TEMPLATE_ID);
-  assert.doesNotMatch(result.stdout, /GEMINI|legacy-secret|example\.invalid/);
+  assert.doesNotMatch(result.stdout, /EXTERNAL_MODEL|unsupported-model-key/);
 });
 
-test("config import allows local retrieval without a model key and still requires SMS", () => {
+test("local retrieval requires no model settings and missing SMS stops import", () => {
   const result = importConfig();
   assert.equal(result.status, 0);
   const env = dotenv.parse(result.stdout);
-  assert.equal(env.HUNYUAN_API_KEY, undefined);
+  assert.deepEqual(Object.keys(env).sort(), [
+    ...Object.keys(sms), "ELIANGMAT_ORIGINS", "HOST", "PORT", "ELIANGMAT_STORAGE_DIR",
+  ].sort());
   assert.match(env.ELIANGMAT_ORIGINS, /https:\/\/eliangai\.com/);
   assert.equal(importConfig({ TENCENTCLOUD_SECRET_KEY: "" }).status, 1);
 });
 
 function runEntry(preview) {
   const filesRead = [];
-  let gatewayEnv;
+  let appOptions;
   const settings = {
     ...sms, ELIANGMAT_ORIGINS: "https://eliangai.com",
-    HUNYUAN_API_KEY: "fictional-server-key", GEMINI_API_KEY: "legacy-key",
+    OPENALEX_API_KEY: "fictional-server-knowledge-key", EXTERNAL_MODEL_API_KEY: "unsupported-key",
   };
   const fakeFiles = {
     ".config/platform.env": Object.entries(settings).map(([k, v]) => `${k}=${v}`).join("\n"),
-    ".dev/model.env": "HUNYUAN_API_KEY=fictional-preview-key\nGEMINI_API_KEY=legacy-preview-key",
+    ".dev/model.env": "EXTERNAL_MODEL_API_KEY=unsupported-key",
+    ".dev/knowledge.env": "OPENALEX_API_KEY=fictional-preview-knowledge-key",
+    ".dev/phone-auth.env": "TENCENT_SMS_TEMPLATE_ID=fixture-preview-template",
   };
   const short = (file) => path.relative(root, file);
   const mockRequire = (name) => {
@@ -69,34 +69,35 @@ function runEntry(preview) {
       getSmsConfig: () => ({ secretId: "test", secretKey: "test", sdkAppId: "test", signName: "test", templateId: "test" }),
       sendLoginCode: () => { throw new Error("SMS must not run in this test"); },
     };
-    if (name === "./src/platform/model-gateway") return {
-      createHunyuanGateway: (env) => { gatewayEnv = env; return {}; },
-    };
     if (name === "./src/platform/app") return {
-      createProductApp: () => ({ app: { listen: () => ({ on() {}, close() {} }) } }),
+      createProductApp: (options) => {
+        appOptions = options;
+        return { app: { listen: () => ({ on() {}, close() {} }) } };
+      },
     };
     throw new Error("Unexpected import " + name);
   };
   vm.runInNewContext(fs.readFileSync(path.join(root, "server/platform.cjs"), "utf8"), {
     require: mockRequire, __dirname: path.join(root, "server"), console, URL,
     process: { argv: preview ? ["node", "platform.cjs", "--preview"] : [],
-      env: { HUNYUAN_API_KEY: "fictional-process-key", GEMINI_API_KEY: "legacy-process-key" }, on() {} },
+      env: { OPENALEX_API_KEY: "fictional-process-knowledge-key", EXTERNAL_MODEL_API_KEY: "unsupported-process-key" }, on() {} },
   });
-  return { filesRead, gatewayEnv };
+  return { filesRead, appOptions };
 }
 
-test("production startup uses only the Hunyuan factory and allowlisted model settings", () => {
-  const { filesRead, gatewayEnv } = runEntry(false);
+test("production startup loads allowlisted integration settings without a model adapter", () => {
+  const { filesRead, appOptions } = runEntry(false);
   assert.deepEqual(filesRead, [".config/platform.env"]);
-  assert.equal(gatewayEnv.HUNYUAN_API_KEY, "fictional-process-key");
-  assert.equal(gatewayEnv.GEMINI_API_KEY, undefined);
-  assert.doesNotMatch(JSON.stringify(gatewayEnv), /legacy-/);
+  assert.equal(appOptions.env.OPENALEX_API_KEY, "fictional-process-knowledge-key");
+  assert.equal(appOptions.env.EXTERNAL_MODEL_API_KEY, undefined);
+  assert.equal(appOptions.gateway, undefined);
 });
 
-test("preview startup cannot inherit production or Gemini model credentials", () => {
-  const { filesRead, gatewayEnv } = runEntry(true);
-  assert.deepEqual(filesRead, [".dev/model.env"]);
-  assert.equal(gatewayEnv.HUNYUAN_API_KEY, "fictional-preview-key");
-  assert.equal(gatewayEnv.GEMINI_API_KEY, undefined);
-  assert.doesNotMatch(JSON.stringify(gatewayEnv), /legacy-|fictional-process-key/);
+test("preview uses only development SMS and knowledge settings", () => {
+  const { filesRead, appOptions } = runEntry(true);
+  assert.deepEqual(filesRead.sort(), [".dev/knowledge.env", ".dev/phone-auth.env"]);
+  assert.equal(appOptions.env.OPENALEX_API_KEY, "fictional-preview-knowledge-key");
+  assert.equal(appOptions.env.TENCENT_SMS_TEMPLATE_ID, "fixture-preview-template");
+  assert.equal(appOptions.gateway, undefined);
+  assert.doesNotMatch(JSON.stringify(appOptions.env), /unsupported-|fictional-process-/);
 });

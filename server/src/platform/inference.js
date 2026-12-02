@@ -103,7 +103,7 @@ function install(Service, { platform, workflow, roleCan, log, at, clean }) {
   Service.prototype.catalog = function () {
     return [
       ...this.baseModels,
-      ...(this.development || this.gateway.info.connected ? [this.gateway.info] : []),
+      ...(this.gateway && (this.development || this.gateway.info.connected) ? [this.gateway.info] : []),
     ];
   };
   Service.prototype.resolveModel = function (modelId) {
@@ -113,7 +113,7 @@ function install(Service, { platform, workflow, roleCan, log, at, clean }) {
   };
   Service.prototype.selectAssistantModel = function (owner, input, role) {
     roleCan(role, "research");
-    if (input.model === this.gateway.info.id && !this.gateway.info.connected)
+    if (this.gateway && input.model === this.gateway.info.id && !this.gateway.info.connected)
       throw fail(this.gateway.info.name + " 尚未配置", 503);
     const model = this.catalog().find((m) => m.id === input.model);
     if (!model) throw fail("未知模型");
@@ -176,8 +176,10 @@ function install(Service, { platform, workflow, roleCan, log, at, clean }) {
       ? p.models[id] || "materials"
       : p.assistantModels?.[role] || "materials";
     const selected = this.resolveModel(modelId);
-    if (selected.id !== this.gateway.info.id)
+    if (!this.gateway || selected.id !== this.gateway.info.id) {
+      if (input.continueFrom) throw fail("原回复使用的模型不可用，无法续写。", 409);
       return this.message(owner, id, input.message, role);
+    }
     const model = this.gateway.info,
       message = clean(input.message, 3000);
     if (!message) throw fail("请输入研究问题");

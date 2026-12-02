@@ -14,19 +14,6 @@ const { KnowledgeStore } = require("./src/knowledge/store");
 const { KnowledgeService } = require("./src/knowledge/service");
 const { createKnowledgeRouter } = require("./src/knowledge/router");
 const { PlatformService } = require("./src/platform/service");
-const { createHunyuanGateway } = require("./src/platform/model-gateway");
-const modelConfigFile = path.join(__dirname, "../.dev/model.env");
-const modelConfig = fs.existsSync(modelConfigFile)
-  ? require("dotenv").parse(fs.readFileSync(modelConfigFile))
-  : {};
-const gateway = createHunyuanGateway(
-  Object.fromEntries(
-    ["HUNYUAN_BASE_URL", "HUNYUAN_API_KEY", "HUNYUAN_TEXT_MODEL", "HUNYUAN_MAX_OUTPUT_TOKENS"].map((k) => [
-      k,
-      modelConfig[k] || "",
-    ]),
-  ),
-);
 const { createPlatformRouter } = require("./src/platform/router");
 const configFile = path.join(__dirname, "../.dev/knowledge.env");
 const parsed = fs.existsSync(configFile)
@@ -104,7 +91,7 @@ const service = new KnowledgeService(new KnowledgeStore(dataRoot), env);
 app.use(
   "/api/platform",
   createPlatformRouter(
-    new PlatformService(service.store, { gateway, development: true }),
+    new PlatformService(service.store, { development: true }),
     identity,
   ),
 );

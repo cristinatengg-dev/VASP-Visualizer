@@ -6,7 +6,6 @@ const path = require("node:path");
 const express = require("express");
 const { KnowledgeStore } = require("../src/knowledge/store");
 const { PlatformService } = require("../src/platform/service");
-const { createHunyuanGateway } = require("../src/platform/model-gateway");
 const { createPlatformRouter } = require("../src/platform/router");
 let seq = 0;
 const request = (message, threadId = "") => ({
@@ -16,7 +15,7 @@ const request = (message, threadId = "") => ({
 });
 const completion = {
   text: "根据提供的资料，尚需确认实际测试条件。",
-  actualModel: "hy3",
+  actualModel: "test-model-v1",
   tokens: { input: 121, cached: 0, output: 32, total: 153 },
   finishReason: "stop",
 };
@@ -24,11 +23,13 @@ function setup(t, complete = async () => completion) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "eliangmat-inference-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const store = new KnowledgeStore(root);
-  const gateway = createHunyuanGateway({
-    HUNYUAN_API_KEY: "unit-test-only",
-    HUNYUAN_TEXT_MODEL: "hy3",
-  });
-  gateway.complete = complete;
+  const gateway = {
+    info: {
+      id: "test-adapter", name: "测试模型", provider: "测试服务", gateway: "fixture.invalid",
+      external: true, connected: true, fingerprint: "test-adapter-model-v1", maxOutputTokens: 8192,
+    },
+    complete,
+  };
   const svc = new PlatformService(store, { gateway, development: true });
   const id = svc.createProject(
     "A",
@@ -38,78 +39,11 @@ function setup(t, complete = async () => completion) {
   const select = () =>
     svc.selectAssistantModel(
       "A",
-      { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint },
+      { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint },
       "owner",
     );
   return { store, svc, id, select, root, gateway };
 }
-test("Hunyuan transport uses scoped config, bounded output, real usage and sanitized failures", async () => {
-  let sent;
-  const gateway = createHunyuanGateway(
-    { HUNYUAN_API_KEY: "secret-for-test", HUNYUAN_TEXT_MODEL: "hy3" },
-    async (url, init) => {
-      sent = { url, ...init };
-      return {
-        ok: true,
-        status: 200,
-        text: async () =>
-          JSON.stringify({
-            id: "provider-1",
-            model: "hy3",
-            choices: [
-              { message: { content: "测试成功" }, finish_reason: "stop" },
-            ],
-            usage: {
-              prompt_tokens: 11,
-              completion_tokens: 7,
-              total_tokens: 18,
-            },
-          }),
-      };
-    },
-  );
-  const out = await gateway.complete([{ role: "user", content: "synthetic" }]);
-  assert.equal(out.tokens.input, 11);
-  assert.equal(out.tokens.cached, null);
-  assert.equal(out.tokens.output, 7);
-  assert.equal(JSON.parse(sent.body).max_tokens, 8192);
-  await gateway.complete([], { maxOutputTokens: 1000000 });
-  assert.equal(JSON.parse(sent.body).max_tokens, 8192);
-  await gateway.complete([], { maxOutputTokens: 4096 });
-  assert.equal(JSON.parse(sent.body).max_tokens, 4096);
-  assert.equal(JSON.parse(sent.body).stream, false);
-  assert.equal(sent.headers.Authorization, "Bearer secret-for-test");
-  assert.ok(!JSON.stringify(gateway.info).includes("secret-for-test"));
-  const bad = createHunyuanGateway(
-    { HUNYUAN_API_KEY: "secret-for-test" },
-    async () => ({
-      ok: false,
-      status: 401,
-      text: async () => "secret-for-test and private prompt",
-    }),
-  );
-  await assert.rejects(
-    bad.complete([]),
-    (e) =>
-      e.status === 502 &&
-      !e.message.includes("secret-for-test") &&
-      !e.message.includes("private prompt"),
-  );
-});
-test("empty or invalid Hunyuan responses are failures, never fake success or zero usage", async () => {
-  for (const raw of [
-    "not json",
-    '{"choices":[]}',
-    '{"choices":[{"message":{"content":""}}]}',
-  ]) {
-    const g = createHunyuanGateway({ HUNYUAN_API_KEY: "test" }, async () => ({
-      ok: true,
-      status: 200,
-      text: async () => raw,
-    }));
-    await assert.rejects(g.complete([]), { status: 502 });
-  }
-});
 test("project execution requires current gateway consent; legacy generic consent cannot authorize it", async (t) => {
   let calls = 0;
   const { svc, id, store } = setup(t, async () => {
@@ -122,8 +56,8 @@ test("project execution requires current gateway consent; legacy generic consent
     { model: "reasoning", externalConsent: true },
     "owner",
   );
-  assert.throws(() => svc.selectModel("A", id, { model: "hunyuan" }, "owner"));
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  assert.throws(() => svc.selectModel("A", id, { model: "test-adapter" }, "owner"));
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   const result = await svc.reply("A", id, request("测试接口"), "owner");
   assert.equal(result.at(-1).answerMode, "model");
   assert.equal(calls, 1);
@@ -138,7 +72,7 @@ test("project execution requires current gateway consent; legacy generic consent
     status: 403,
   });
 });
-test("account Hunyuan excludes private project memory until explicit gateway consent and isolates other accounts", async (t) => {
+test("account inference excludes private project memory until explicit gateway consent and isolates other accounts", async (t) => {
   let sent;
   const { svc, id, select } = setup(t, async (m) => {
     sent = JSON.stringify(m);
@@ -176,7 +110,7 @@ test("account Hunyuan excludes private project memory until explicit gateway con
   assert.ok(sent.includes("account-note"));
   assert.ok(!sent.includes("PROJECT_SECRET_QA"));
   assert.ok(!sent.includes("OTHER_CUSTOMER_SECRET"));
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   const fresh = svc.selectConversation("A", "", "owner");
   await svc.reply(
     "A",
@@ -199,7 +133,7 @@ test("source revocation hides generated text and removes it from later model con
     { title: "QA_KEEP", content: "REVOKED_MATERIAL_FACT", kind: "fact" },
     "owner",
   );
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   await svc.reply("A", id, request("QA_KEEP 的事实是什么？"), "owner");
   assert.ok(sent.includes("REVOKED_MATERIAL_FACT"));
   // Use the persisted suppression mechanism, simulating a permission change during the next read.
@@ -245,7 +179,7 @@ test("same request is idempotent, in-flight duplicate cannot trigger another pai
 });
 test("failed calls keep input and failure trace without generated answer or debit; restart marks incomplete calls", async (t) => {
   const { svc, select, store, root } = setup(t, async () => {
-    throw Object.assign(new Error("Hunyuan 接口超时"), { status: 502 });
+    throw Object.assign(new Error("测试服务超时"), { status: 502 });
   });
   const d = select();
   await assert.rejects(
@@ -268,7 +202,7 @@ test("failed calls keep input and failure trace without generated answer or debi
     "interrupted",
   );
 });
-test("Hunyuan user facts remain retrievable across conversations and memory opt-out removes long-term context", async (t) => {
+test("User facts remain retrievable across conversations and memory opt-out removes long-term context", async (t) => {
   let sent;
   const { svc, select } = setup(t, async (m) => {
     sent = JSON.stringify(m);
@@ -301,7 +235,7 @@ test("Hunyuan user facts remain retrievable across conversations and memory opt-
   );
   assert.ok(!sent.includes("报告优先列温度和标准"));
 });
-test("HTTP conversation endpoint awaits Hunyuan and returns messages instead of serializing a Promise", async (t) => {
+test("HTTP conversation endpoint awaits the injected adapter and returns messages instead of serializing a Promise", async (t) => {
   const { svc, select } = setup(t);
   const d = select();
   const app = express();
@@ -359,7 +293,7 @@ test("switching a project back to local stops its use as external account contex
     { title: "GATE-QA", content: "STOP_EXPORT_FACT", kind: "fact" },
     "owner",
   );
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   select();
   svc.selectModel("A", id, { model: "materials" }, "owner");
   assert.equal(svc.overview("A").externalConsent[id], undefined);
@@ -368,74 +302,6 @@ test("switching a project back to local stops its use as external account contex
   assert.equal(svc.overview("A").projects[0].mode, "private");
 });
 
-const { Readable } = require("node:stream");
-const { readChatStream } = require("../src/platform/model-stream");
-test("stream parser handles fragmented UTF-8, usage-only tail and ignores raw reasoning channels", async () => {
-  const event = (d) => "data: " + JSON.stringify(d) + "\r\n\r\n";
-  const body = Buffer.from(
-    event({
-      choices: [
-        {
-          delta: {
-            reasoning_content: "DO_NOT_DISPLAY_RAW_THOUGHT",
-            reasoning_summary: "核对已提供的条件。",
-          },
-        },
-      ],
-    }) +
-      event({
-        model: "hy3",
-        choices: [{ delta: { content: "中文答案" } }],
-      }) +
-      event({ choices: [{ delta: {}, finish_reason: "stop" }] }) +
-      event({
-        choices: [],
-        usage: { prompt_tokens: 17, completion_tokens: 9, total_tokens: 26 },
-      }) +
-      "data: [DONE]\n\n",
-  );
-  const chunks = Array.from({ length: Math.ceil(body.length / 7) }, (_, i) =>
-    body.subarray(i * 7, (i + 1) * 7),
-  );
-  let text = "",
-    summary = "";
-  const result = await readChatStream(
-    {
-      status: 200,
-      headers: { "content-type": "text/event-stream" },
-      body: Readable.from(chunks),
-    },
-    {
-      model: "hy3",
-      onDelta: (t) => (text += t),
-      onSummary: (t) => (summary += t),
-    },
-  );
-  assert.equal(text, "中文答案");
-  assert.equal(summary, "核对已提供的条件。");
-  assert.equal(result.tokens.input, 17);
-  assert.equal(result.tokens.cached, null);
-  assert.ok(!JSON.stringify(result).includes("DO_NOT_DISPLAY"));
-  assert.equal(result.streamed, true);
-});
-test("early EOF and malformed stream frames fail instead of marking a partial answer complete", async () => {
-  for (const body of [
-    'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
-    "data: not-json\n\n",
-  ]) {
-    await assert.rejects(
-      readChatStream(
-        {
-          status: 200,
-          headers: { "content-type": "text/event-stream" },
-          body: Readable.from([body]),
-        },
-        { model: "hy3" },
-      ),
-      { status: 502 },
-    );
-  }
-});
 test("process stages and answer deltas arrive before completion, and completed trace survives reload", async (t) => {
   const { svc, id, gateway, root } = setup(t);
   let release;
@@ -447,7 +313,7 @@ test("process stages and answer deltas arrive before completion, and completed t
     opts.onDelta("第二部分");
     return { ...completion, text: "第一部分第二部分" };
   };
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   const pending = svc.reply("A", id, request("阶段测试"), "owner", {
     onEvent: (e) => events.push(e),
   });
@@ -480,7 +346,7 @@ test("stopping generation preserves an explicitly incomplete reply and cancels t
       ),
     );
   };
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   const pending = svc.reply("A", id, request("停止测试"), "owner", {
     signal: controller.signal,
   });
@@ -500,7 +366,7 @@ test("source revocation during streaming stops subsequent chunks and hides the p
     { title: "LIVE-QA", content: "LIVE_PRIVATE_FACT", kind: "fact" },
     "owner",
   );
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   const deltas = [];
   gateway.complete = async (_messages, opts) => {
     opts.onDelta("before");
@@ -656,7 +522,7 @@ test("continuation cannot reuse revoked evidence or a conversation from another 
   const body={...request("继续生成",svc.conversation("A","owner").threadId),continueFrom:out.at(-1).id};
   svc.memory.remove("A",null,item.id,{version:1},"owner");
   await assert.rejects(svc.reply("A",null,body,"owner"),{status:409});
-  svc.selectAssistantModel("B",{model:"hunyuan",externalConsent:true,externalFingerprint:svc.gateway.info.fingerprint},"owner");
+  svc.selectAssistantModel("B",{model:"test-adapter",externalConsent:true,externalFingerprint:svc.gateway.info.fingerprint},"owner");
   await assert.rejects(svc.reply("B",null,body,"owner"),{status:409});
   assert.equal(calls,1);
 });
@@ -703,7 +569,7 @@ test("retired provider selections fall back locally without rewriting historical
   assert.equal(conversation.modelId, "materials");
   assert.equal(conversation.externalApproved, false);
   assert.equal(conversation.messages[0].actualModel, "gemini-2.5-flash");
-  assert.deepEqual(current.catalog().map(m => m.id), ["materials", "hunyuan"]);
+  assert.deepEqual(current.catalog().map(m => m.id), ["materials", "test-adapter"]);
   assert.equal(current.overview("A").projectModels[id], "materials");
   assert.equal(current.overview("A").defaults.model, "materials");
   assert.equal(current.overview("A").defaults.externalConsent, null);
@@ -730,23 +596,23 @@ test("new provider and changed model fingerprints need fresh account, project an
   let calls = 0;
   const { svc, store, id, gateway } = setup(t, async () => { calls++; return completion; });
   store.update("A", s => {
-    s.platform.assistantModels = { owner: "hunyuan" };
+    s.platform.assistantModels = { owner: "test-adapter" };
     s.platform.assistantConsent = { owner: { fingerprint: "legacy-gemini" } };
-    s.platform.models[id] = "hunyuan";
+    s.platform.models[id] = "test-adapter";
     s.platform.externalConsent[id] = { fingerprint: "legacy-gemini" };
   });
   for (const projectId of [null, id])
     await assert.rejects(svc.reply("A", projectId, request("新供应商验证"), "owner"), { status: 403 });
-  assert.throws(() => svc.selectAssistantModel("A", { model: "hunyuan" }, "owner"), { status: 403 });
-  assert.throws(() => svc.selectModel("A", id, { model: "hunyuan" }, "owner"));
-  assert.throws(() => svc.defaults("A", { model: "hunyuan", mode: "private" }, "owner"));
-  assert.throws(() => svc.selectAssistantModel("A", { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "researcher"), { status: 403 });
-  svc.selectAssistantModel("A", { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
-  svc.defaults("A", { model: "hunyuan", mode: "private", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  assert.throws(() => svc.selectAssistantModel("A", { model: "test-adapter" }, "owner"), { status: 403 });
+  assert.throws(() => svc.selectModel("A", id, { model: "test-adapter" }, "owner"));
+  assert.throws(() => svc.defaults("A", { model: "test-adapter", mode: "private" }, "owner"));
+  assert.throws(() => svc.selectAssistantModel("A", { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "researcher"), { status: 403 });
+  svc.selectAssistantModel("A", { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.defaults("A", { model: "test-adapter", mode: "private", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   assert.equal(store.read("A").platform.assistantConsent.owner.fingerprint, gateway.info.fingerprint);
   assert.equal(store.read("A").platform.externalConsent[id].fingerprint, gateway.info.fingerprint);
-  gateway.info = { ...gateway.info, fingerprint: "changed-hunyuan-model" };
+  gateway.info = { ...gateway.info, fingerprint: "changed-test-adapter-model" };
   assert.equal(svc.conversation("A", "owner").externalApproved, false);
   for (const projectId of [null, id])
     await assert.rejects(svc.reply("A", projectId, request("配置变化后验证"), "owner"), { status: 403 });
@@ -754,7 +620,7 @@ test("new provider and changed model fingerprints need fresh account, project an
   assert.equal(store.read("A").platform.externalConsent[next.id], undefined);
   await assert.rejects(svc.reply("A", next.id, request("不能复用旧授权"), "owner"), { status: 403 });
   assert.equal(calls, 0);
-  svc.selectAssistantModel("A", { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectAssistantModel("A", { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   await svc.reply("A", null, request("已重新确认当前模型"), "owner");
   assert.equal(calls, 1);
 });
@@ -786,22 +652,22 @@ test("both HTTP conversation entries stream the active gateway and preserve actu
   const { svc, id, select, gateway } = setup(t, async (_messages, options) => {
     calls++;
     options.onConnected();
-    options.onDelta("混元测试回复");
-    return { ...completion, text: "混元测试回复" };
+    options.onDelta("测试模型回复");
+    return { ...completion, text: "测试模型回复" };
   });
   select();
-  svc.selectModel("A", id, { model: "hunyuan", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
+  svc.selectModel("A", id, { model: "test-adapter", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, "owner");
   const post = await inferenceHttp(t, svc);
   for (const route of ["/conversation", `/projects/${id}/messages`]) {
     for (const stream of [false, true]) {
-      const response = await post(route, request("混元双入口验证", svc.conversation("A", "owner").threadId), stream);
+      const response = await post(route, request("对话双入口验证", svc.conversation("A", "owner").threadId), stream);
       assert.equal(response.status, 200);
       const body = await response.text();
       const messages = stream
         ? body.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6))).find(e => e.type === "done").messages
         : JSON.parse(body);
       assert.equal(messages.at(-1).modelId, gateway.info.id);
-      assert.equal(messages.at(-1).actualModel, "hy3");
+      assert.equal(messages.at(-1).actualModel, "test-model-v1");
       assert.match(messages.at(-1).memoryTrace.method, new RegExp(gateway.info.name));
       assert.ok(!body.includes("Gemini"));
       if (stream) {
@@ -811,21 +677,17 @@ test("both HTTP conversation entries stream the active gateway and preserve actu
     }
   }
   assert.equal(calls, 4);
-  assert.ok(svc.overview("A").inferenceUsage.every(c => c.modelId === "hunyuan" && c.actualModel === "hy3" && c.tokens.input === 121));
+  assert.ok(svc.overview("A").inferenceUsage.every(c => c.modelId === "test-adapter" && c.actualModel === "test-model-v1" && c.tokens.input === 121));
 });
 
-test("missing Hunyuan credentials cannot authorize or call any provider through either HTTP entry", async t => {
+test("without an adapter both HTTP conversation entries keep using local retrieval", async t => {
   const { store, id } = setup(t);
-  let calls = 0;
-  const gateway = createHunyuanGateway({ GEMINI_API_KEY: "legacy-key-must-not-be-used" });
-  gateway.complete = async () => { calls++; return completion; };
-  const svc = new PlatformService(store, { gateway });
-  assert.equal(gateway.info.connected, false);
+  const svc = new PlatformService(store);
   assert.deepEqual(svc.catalog().map(m => m.id), ["materials"]);
   const post = await inferenceHttp(t, svc);
   for (const route of ["/conversation/model", `/projects/${id}/model`, "/defaults"]) {
-    const response = await post(route, { model: "hunyuan", mode: "private", externalConsent: true, externalFingerprint: svc.gateway.info.fingerprint }, false, "PATCH");
-    assert.equal(response.status, 503);
+    const response = await post(route, { model: "test-adapter", mode: "private", externalConsent: true, externalFingerprint: "unavailable-adapter" }, false, "PATCH");
+    assert.equal(response.status, 400);
   }
   store.update("A", s => {
     s.platform.assistantModels = { owner: "gemini" };
@@ -838,7 +700,6 @@ test("missing Hunyuan credentials cannot authorize or call any provider through 
     assert.ok(body.includes('"modelId":"materials"'));
     assert.ok(!body.includes('"type":"delta"'));
   }
-  assert.equal(calls, 0);
   assert.equal(store.read("A").platform.inferenceCalls?.length || 0, 0);
 });
 
@@ -851,14 +712,14 @@ test("all consent HTTP entries reject missing or stale dialog fingerprints witho
     for (const externalFingerprint of [undefined, displayedFingerprint]) {
       const before = structuredClone(store.read("A").platform);
       const response = await post(route, {
-        model: "hunyuan", mode: "private", externalConsent: true, externalFingerprint,
+        model: "test-adapter", mode: "private", externalConsent: true, externalFingerprint,
       }, false, "PATCH");
       assert.equal(response.status, 409, route);
       assert.match((await response.json()).error, /重新确认/);
       assert.deepEqual(store.read("A").platform, before);
     }
     const response = await post(route, {
-      model: "hunyuan", mode: "private", externalConsent: true,
+      model: "test-adapter", mode: "private", externalConsent: true,
       externalFingerprint: gateway.info.fingerprint,
     }, false, "PATCH");
     assert.equal(response.status, 200, route);
@@ -869,7 +730,7 @@ test("all consent HTTP entries reject missing or stale dialog fingerprints witho
   assert.equal(approved.defaults.externalConsent.fingerprint, gateway.info.fingerprint);
   // Reusing an unchanged saved selection does not create a fresh consent event.
   for (const route of ["/conversation/model", `/projects/${id}/model`, "/defaults"]) {
-    const response = await post(route, { model: "hunyuan", mode: "private" }, false, "PATCH");
+    const response = await post(route, { model: "test-adapter", mode: "private" }, false, "PATCH");
     assert.equal(response.status, 200, route);
   }
   const reused = store.read("A").platform;
@@ -878,7 +739,7 @@ test("all consent HTTP entries reject missing or stale dialog fingerprints witho
   assert.deepEqual(reused.defaults.externalConsent, approved.defaults.externalConsent);
   gateway.info = { ...gateway.info, fingerprint: "changed-again" };
   for (const route of ["/conversation/model", `/projects/${id}/model`, "/defaults"]) {
-    const response = await post(route, { model: "hunyuan", mode: "private" }, false, "PATCH");
+    const response = await post(route, { model: "test-adapter", mode: "private" }, false, "PATCH");
     assert.ok([400, 403].includes(response.status), route);
   }
 });

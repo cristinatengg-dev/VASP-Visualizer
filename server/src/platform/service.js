@@ -3,7 +3,6 @@ const { randomUUID } = require("node:crypto");
 const { fail } = require("../knowledge/store");
 const { projectIn } = require("../knowledge/service");
 const domain = require("./research-domain");
-const { createHunyuanGateway } = require("./model-gateway");
 const { hydrateMessage, hasModelConsent, assertConsentFingerprint } = require("./inference");
 const at = () => new Date().toISOString();
 const clean = (s, max = 1000) =>
@@ -381,7 +380,7 @@ class PlatformService {
     this.store = store;
     this.development = development;
     this.store.platformEnvironment = development ? "development" : "production";
-    this.gateway = gateway || createHunyuanGateway();
+    this.gateway = gateway;
     this.baseModels = development
       ? modelCatalog
       : [
@@ -450,7 +449,13 @@ class PlatformService {
       projectModels: Object.fromEntries(
         Object.entries(p.models).map(([id, modelId]) => [id, this.resolveModel(modelId).id]),
       ),
-      externalConsent: p.externalConsent,
+      externalConsent: Object.fromEntries(
+        Object.entries(p.externalConsent).filter(([id, consent]) => {
+          const model = this.resolveModel(p.models[id]);
+          return model.external &&
+            (!model.fingerprint || hasModelConsent(consent, model));
+        }),
+      ),
       wallet: !this.development || role === "researcher" ? null : balance(p),
       orders: !this.development || role === "researcher" ? [] : p.orders,
       ledger: !this.development || role === "researcher" ? [] : p.ledger,
@@ -1017,11 +1022,11 @@ class PlatformService {
   }
   selectModel(owner, id, input, role) {
     roleCan(role, "research");
-    if (input.model === this.gateway.info.id && !this.gateway.info.connected)
+    if (this.gateway && input.model === this.gateway.info.id && !this.gateway.info.connected)
       throw fail(this.gateway.info.name + " 尚未配置", 503);
     const model = this.catalog().find((m) => m.id === input.model);
     if (!model) throw fail("未知模型");
-    if (model.id === this.gateway.info.id && (!model.connected || (model.external && !model.fingerprint)))
+    if (model.id === this.gateway?.info.id && (!model.connected || (model.external && !model.fingerprint)))
       throw fail(model.name + " 尚未配置", 503);
     return this.store.update(owner, (s) => {
       projectIn(s, id);
@@ -1030,7 +1035,7 @@ class PlatformService {
         model.external &&
         input.externalConsent !== true &&
         (!p.externalConsent[id] ||
-          (model.id === this.gateway.info.id &&
+          (model.id === this.gateway?.info.id &&
             !hasModelConsent(p.externalConsent[id], model)))
       )
         throw fail("选择外部服务前需要明确确认数据处理范围");
@@ -1059,12 +1064,12 @@ class PlatformService {
   }
   defaults(owner, input, role) {
     roleCan(role, "owner");
-    if (input.model === this.gateway.info.id && !this.gateway.info.connected)
+    if (this.gateway && input.model === this.gateway.info.id && !this.gateway.info.connected)
       throw fail(this.gateway.info.name + " 尚未配置", 503);
     const model = this.catalog().find((m) => m.id === input.model);
     if (!model || !["private", "contribute"].includes(input.mode))
       throw fail("默认选项无效");
-    if (model.id === this.gateway.info.id && (!model.connected || (model.external && !model.fingerprint)))
+    if (model.id === this.gateway?.info.id && (!model.connected || (model.external && !model.fingerprint)))
       throw fail(model.name + " 尚未配置", 503);
     if (input.mode === "contribute" && input.consent !== true)
       throw fail("请确认仅新建项目默认参与优化，逐份资料仍需授权");
@@ -1203,7 +1208,7 @@ class PlatformService {
         return previous;
       }
       const model = this.resolveModel(p.models[projectId]);
-      if (model.id === this.gateway.info.id)
+      if (model.id === this.gateway?.info.id)
         throw fail(model.name + " 用量来自真实对话调用，不支持示例 Token 结算", 409);
       const hold = Number(input.budget);
       if (!Number.isInteger(hold) || hold <= 0 || hold > p.settings.taskCap)

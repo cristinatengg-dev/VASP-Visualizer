@@ -6,6 +6,7 @@ import { Badge } from "./ui";
 export default function Usage() {
   const { overview } = usePlatform();
   const calls = overview.inferenceUsage || [];
+  const canUseExternal = overview.models.some((model) => model.external && model.connected);
   const total = (key: "input" | "output") =>
     calls.reduce((n, c) => n + (c.tokens?.[key] || 0), 0).toLocaleString();
   return (
@@ -36,7 +37,7 @@ export default function Usage() {
             <CreditCard size={17} /> 充值与结算
           </h3>
           <p>
-            充值与平台结算待开放。当前模型费用由已配置的供应商账号结算，平台记录返回的用量。
+            充值与平台结算待开放。用量取自已记录的模型调用，账号记忆检索不产生模型 Token 费用。
           </p>
         </div>
         <button disabled>充值 · 待开放</button>
@@ -84,7 +85,9 @@ export default function Usage() {
           </div>
         ) : (
           <p>
-            还没有模型调用记录。使用模型发送第一条消息后，用量会显示在这里。
+            {overview.role === "finance" ? "暂无模型调用记录。"
+              : canUseExternal ? "暂无模型调用记录。使用已授权的模型后可在这里查看用量。"
+                : "暂无模型调用记录。当前账号记忆检索不产生模型 Token 用量。"}
           </p>
         )}
         <p className="ep-footnote">
