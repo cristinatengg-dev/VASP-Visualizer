@@ -5,7 +5,7 @@ export default function PrivacyPolicy() {
     <LegalDocumentLayout
       title="隐私政策"
       subtitle="你的账号、研究资料与模型选择"
-      effectiveDate="2026 年 9 月 28 日"
+      effectiveDate="2026 年 12 月 2 日"
       currentPath="/privacy-policy"
       summary={<p>本政策说明 EliangMat AI 当前的数据处理方式。账号记忆、外部模型推理和公司模型训练是三个独立用途，分别受权限和你的设置控制。</p>}
     >

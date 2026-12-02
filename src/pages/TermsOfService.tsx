@@ -5,7 +5,7 @@ export default function TermsOfService() {
     <LegalDocumentLayout
       title="服务条款"
       subtitle="材料研发协作与模型使用"
-      effectiveDate="2026 年 9 月 28 日"
+      effectiveDate="2026 年 12 月 2 日"
       currentPath="/terms-of-service"
       summary={<p>请在使用 EliangMat AI 前阅读本条款。服务由 Hangzhou Yiliang Xincailiao Technology Co., Ltd. 提供；登录时的条款确认不代替公司训练授权或外部模型推理确认。</p>}
     >
