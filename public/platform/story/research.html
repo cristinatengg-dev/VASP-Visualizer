@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>研发探索｜易量芯材 EliangMat AI</title><meta name="description" content="把测试结果和对应的试样、工艺放在一起，看看哪些设想得到支持，哪些条件还值得复测。"><meta name="theme-color" content="#ffffff"><style>:root{--ink:#181818;--muted:#555555;--line:#dedede;--pad:clamp(22px,3.7vw,76px);--cap:1700px;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.65 Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+a:focus-visible,summary:focus-visible{outline:2px solid #444;outline-offset:3px}
+.skip{position:absolute;left:15px;top:-80px;padding:7px 14px;background:#fff;z-index:8}.skip:focus{top:8px}
+.site{display:flex;flex-direction:column;min-height:100svh}
+.masthead,.inner,.foot-inner{width:min(100%,var(--cap));margin-inline:auto;padding-inline:var(--pad)}
+.head-rule{border-bottom:1px solid var(--line);background:#fff}
+.masthead{display:flex;justify-content:space-between;align-items:center;min-height:69px;padding-block:15px;gap:20px}
+.brand{font:650 clamp(23px,2.1vw,34px)/.96 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.072em;white-space:nowrap}
+.brand:hover{text-decoration:none}.brand span{font-weight:400;letter-spacing:-.055em}
+.dock{display:flex;align-items:center;gap:clamp(14px,1.5vw,26px);font-size:14px;font-weight:530}
+.dock a{display:inline-flex;min-height:32px;align-items:center}.dock a+a{padding-left:clamp(14px,1.5vw,26px);border-left:1px solid var(--line)}
+.mobile-menu{display:none}main{flex:1}
+h1,h2,p,figure{margin:0}.label{margin-bottom:19px;color:#555555;font-size:15px;font-weight:520;letter-spacing:.025em}
+h1{font-size:clamp(36px,4.2vw,72px);line-height:1.24;letter-spacing:-.065em;font-weight:520;text-wrap:balance}
+h1 span{display:block}.lead{max-width:32em;color:#4a4a4a;font-size:clamp(16px,1.45vw,23px);line-height:1.82}
+.vision-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3vw;align-items:center;min-height:clamp(560px,75svh,800px);padding-block:clamp(58px,7vw,115px)}
+.vision-hero .lead{margin-top:27px;max-width:23em}
+.vision-hero figure{align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:0}
+.vision-hero img{display:block;width:108%;max-width:none;height:auto;transform:translateX(-2%);filter:contrast(1.008)}
+.page-intro{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);align-items:end;gap:8vw;padding-top:clamp(50px,5.6vw,90px);padding-bottom:clamp(38px,4.4vw,74px)}
+.page-intro .lead{max-width:24em;padding-bottom:3px}
+.feature{display:grid;grid-template-columns:1.04fr .96fr;align-items:stretch;border-top:1px solid var(--line);padding-bottom:clamp(50px,6.4vw,100px)}
+.feature figure{background:#171717;min-width:0}
+.feature figure img,.example img{width:100%;height:100%;display:block;object-fit:cover}
+.feature figure img{min-height:310px;aspect-ratio:1.98}
+.methods{padding:clamp(10px,1.8vw,29px) 0 0 clamp(24px,4vw,68px)}
+.methods details{border-bottom:1px solid var(--line)}
+.methods summary{display:flex;align-items:center;justify-content:space-between;gap:15px;min-height:60px;padding:15px 0;font-size:clamp(17px,1.45vw,23px);font-weight:540;list-style:none;cursor:pointer}
+.methods summary::-webkit-details-marker,.mobile-menu summary::-webkit-details-marker{display:none}
+.methods summary::after{content:"+";font:350 23px/1 Arial;color:#555}.methods details[open] summary::after{content:"−"}
+.methods details p{margin:0;padding:0 22px 19px 0;color:var(--muted);font-size:clamp(15px,1.08vw,18px);line-height:1.8}
+.example{display:grid;grid-template-columns:.86fr 1.14fr;align-items:center;gap:clamp(30px,5.2vw,82px);border-top:1px solid var(--line);padding-top:clamp(25px,2.65vw,43px);padding-bottom:clamp(50px,5.4vw,85px)}
+.example .label{margin-bottom:12px}.example h2{font-size:clamp(24px,2.5vw,39px);line-height:1.4;letter-spacing:-.04em;font-weight:520;max-width:14em}
+.example .button{display:inline-flex;align-items:center;gap:12px;margin-top:24px;line-height:1.25;border-bottom:1px solid #222;padding-bottom:5px;font-size:16px;font-weight:520}
+.example .button:hover{text-decoration:none;color:#555}.button::after{content:"→";font:400 17px Arial}
+.example .illustration{aspect-ratio:2.07;display:block;min-width:0;overflow:hidden;background:#f5f5f5}
+footer{border-top:1px solid var(--line);background:#f5f5f5}
+.foot-inner{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:25px}
+.foot-inner p{font-size:13px;color:var(--muted)}.foot-inner nav{display:flex;align-items:center;gap:22px;font-size:14px}.foot-inner [aria-current]{font-weight:600}
+a,summary{border-radius:3px}
+.dock a,.mobile-menu nav a,.foot-inner nav a,.mobile-menu summary{padding-inline:7px}
+.dock a:hover,.mobile-menu nav a:hover,.mobile-menu summary:hover,.foot-inner nav a:hover,.example .button:hover,.methods summary:hover{background:#efefef;color:#181818;text-decoration:none}
+.dock a:active,.mobile-menu nav a:active,.mobile-menu summary:active,.foot-inner nav a:active,.example .button:active,.methods summary:active{background:#e3e3e3}
+.methods summary{padding-inline:8px}
+.example .button{padding:5px 7px}
+.example .illustration:hover{box-shadow:0 0 0 2px #aaa}
+.brand:hover{color:#555}
+@media(max-width:800px){
+ .vision-hero{gap:15px;grid-template-columns:1.08fr .92fr;min-height:480px}
+ .page-intro{gap:5vw;grid-template-columns:1.04fr .96fr}
+ .page-intro .lead{font-size:16px}.feature figure img{min-height:260px}
+}
+@media(max-width:650px){
+ .masthead{min-height:55px;padding-block:13px}.dock{display:none}.mobile-menu{display:block;position:relative;font-size:14px}
+ .mobile-menu summary{list-style:none;cursor:pointer;padding:2px 0 2px 12px}.mobile-menu nav{position:absolute;right:0;top:34px;z-index:3;display:grid;min-width:136px;padding:6px 14px;background:white;border:1px solid var(--line)}.mobile-menu a{padding-block:8px}
+ h1{font-size:clamp(29px,6.35vw,40px);line-height:1.35;letter-spacing:-.055em}.label{font-size:14px;margin-bottom:12px}
+ .vision-hero,.page-intro,.feature,.example{grid-template-columns:1fr}
+ .vision-hero{padding-block:43px 30px;gap:15px;min-height:0}
+ .vision-hero .lead{margin-top:20px}.vision-hero figure{overflow:hidden}.vision-hero img{width:100%;max-height:44svh;object-fit:contain;transform:none}
+ .page-intro{padding-block:40px 29px;gap:18px}.page-intro .lead{padding:0}
+ .feature{padding-bottom:40px}.feature figure img{min-height:0;aspect-ratio:2.15}
+ .methods{padding:6px 0 0}.methods summary{min-height:53px}.methods details p{padding-bottom:14px}
+ .example{gap:20px;padding-block:24px 40px}.example .button{margin-top:15px}.example h2{max-width:16em}
+ .foot-inner{align-items:flex-start;flex-direction:column-reverse;gap:9px;padding-block:20px}.foot-inner nav{gap:17px}
+}
+@media print{.masthead,.foot-inner nav,.skip{display:none}.site{min-height:0}.vision-hero{min-height:0}main{flex:0}}
+</style></head>
+<body><a class="skip" href="#main">跳到正文</a><div class="site"><div class="head-rule"><header class="masthead">
+<a class="brand" href="/" aria-label="EliangMat AI 首页">EliangMat <span>AI</span></a>
+<nav class="dock" aria-label="主导航"><a href="/#contact">联系团队</a><a href="/workspace">进入工作区</a></nav>
+<details class="mobile-menu"><summary>菜单</summary><nav aria-label="移动端导航"><a href="/#contact">联系团队</a><a href="/workspace">进入工作区</a></nav></details>
+</header></div><main id="main"><div class="inner page-intro"><div><p class="label">研发探索</p><h1 id="title"><span>一次实验之后，</span><span>我们对材料多知道了什么？</span></h1></div><p class="lead">把测试结果和对应的试样、工艺放在一起，看看哪些设想得到支持，哪些条件还值得复测。</p></div><div class="inner"><section class="example" aria-labelledby="sample-title"><div class="example-copy">
+<p class="label">铝合金示例</p><h2 id="sample-title">只有 6 个样品名额，<br>先验证哪几个方案？</h2>
+<a class="button" href="/platform/story/example.html">查看铝合金示例</a></div>
+<a class="illustration" href="/platform/story/example.html" aria-label="查看铝合金示例"><img src="/platform/media/research-7a616fdda137.webp" width="1180" height="713" alt="铝合金示例的性能目标与样品预算界面示意"></a></section></div></main><footer><div class="foot-inner"><p>杭州易量芯材科技有限公司</p><nav aria-label="相关页面"><a href="/platform/story/vision.html">愿景</a><a href="/platform/story/platform.html">平台</a><span aria-current="page">研发探索</span></nav></div></footer></div>
+<script>
+const menu=document.querySelector('.mobile-menu');
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus()}});
+document.addEventListener('pointerdown',event=>{if(menu.open&&!menu.contains(event.target))menu.open=false});
+</script></body></html>

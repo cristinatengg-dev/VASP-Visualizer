@@ -89,6 +89,11 @@ function createProductApp({
   if (dist) {
     if (!fs.existsSync(path.join(dist, "index.html")))
       throw new Error("Build the frontend before starting the product");
+    // Serve the public story as HTML; deep links continue into the authenticated React app.
+    app.get("/", (_req, res) => {
+      res.set("Cache-Control", "no-cache");
+      res.sendFile(path.join(dist, "platform/hero.html"));
+    });
     app.use(
       express.static(dist, {
         index: false,
@@ -96,7 +101,7 @@ function createProductApp({
         setHeaders(res, file) {
           res.set(
             "Cache-Control",
-            file.includes(path.sep + "assets" + path.sep)
+            (file.includes(path.sep + "assets" + path.sep) || /[a-f0-9]{12}\.(webp|mp4)$/.test(file))
               ? "public, max-age=31536000, immutable"
               : "no-cache",
           );

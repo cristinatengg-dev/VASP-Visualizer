@@ -143,8 +143,11 @@ test("product HTTP serves the built app, uses OTP auth, blocks development APIs 
     });
   const home = await request("/");
   assert.equal(home.status, 200);
+  const homepage = await home.text();
+  assert.match(homepage, /材料构成世界。/);
+  assert.match(homepage, /href="\/workspace"/);
   assert.match(
-    await home.text(),
+    homepage,
     /<title>杭州易量芯材科技有限公司｜EliangMat AI<\/title>/,
   );
   assert.equal((await request("/assistant")).status, 200);
