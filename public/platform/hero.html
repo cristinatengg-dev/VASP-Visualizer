@@ -111,6 +111,25 @@ h2{margin:0;font-weight:550;letter-spacing:-.065em;line-height:1.24;font-size:cl
 }
 .masthead .dock a:active,.compact-nav :is(summary,a):active,.film-toggle:active{background-color:var(--pressed)}
 @media(prefers-reduced-motion:reduce){.masthead,.masthead .dock a,.compact-nav summary,.compact-nav nav a,.film-toggle{transition:none}}
+/* Move the artwork beneath the two cut masks. The headline stays on its own layer. */
+@keyframes specimen-orbit {
+  0%, 100% { transform: perspective(1200px) translate3d(-2.2%, 1.2%, 0) rotateY(-6deg) rotateZ(-1.7deg) scale(1.055) scale(var(--art-scale, 1)); }
+  50% { transform: perspective(1200px) translate3d(2.2%, -1.8%, 0) rotateY(7deg) rotateZ(1.8deg) scale(1.105) scale(var(--art-scale, 1)); }
+}
+.stage[data-specimen="playing"] .cut-half::before,
+.stage[data-specimen="paused"] .cut-half::before {
+  animation: specimen-orbit 9s ease-in-out -1.1s infinite;
+}
+.stage[data-specimen="paused"] .cut-half::before { animation-play-state: paused; }
+.specimen-toggle {
+  position:absolute; z-index:5; right:var(--pad); bottom:clamp(16px,3vh,34px);
+  width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:50%;
+  color:#222; background:rgba(255,255,255,.8); cursor:pointer;
+}
+.specimen-toggle[hidden] { display:none; }
+.specimen-toggle:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.specimen-toggle::before { content:""; width:9px; height:13px; border-inline:2px solid currentColor; }
+.specimen-toggle[data-paused="true"]::before { width:0; height:0; border:0; border-block:6px solid transparent; border-left:9px solid currentColor; }
 .icp{color:#666;font-size:12px;line-height:1.4}
 </style></head>
 <body id="top"><a class="skip" href="#main">跳到正文</a>
@@ -119,6 +138,7 @@ h2{margin:0;font-weight:550;letter-spacing:-.065em;line-height:1.24;font-size:cl
 <div class="intro-head"><h1 id="hero-title"><span>材料构成世界。</span><span class="continuation">AI 正在改变我们发现新材料的方式。</span></h1></div>
 <div class="evidence-bed" aria-label="材料研究影像"><img class="bed-texture" src="/platform/media/hero-c42df0e52021.webp" alt=""><div class="evidence-window"><div class="evidence-strip"><img src="/platform/media/hero-409573e5e22b.webp" alt="材料试样压入测试"><img src="/platform/media/hero-79ba1666255b.webp" alt="拉伸试样"><img src="/platform/media/hero-58e7ac6e7d39.webp" alt="扭转后的金属试样"><img src="/platform/media/hero-046f9bb9ec9d.webp" alt="材料晶粒组织"><img src="/platform/media/hero-f80b6b12d812.webp" alt="抛光试样"></div></div></div>
 <div class="specimen-layers" aria-hidden="true" style="--crystal:url('/platform/media/hero-bdc405ef3e99.webp')"><div class="cut-half cut-left"></div><div class="cut-half cut-right"></div></div>
+<button type="button" class="specimen-toggle" hidden aria-label="播放材料动画"></button>
 <div class="story-captions">
   <p class="story-need"><span>更轻的结构，更持久的电池，更高效的散热。</span><span>下一代产品，对材料提出新的要求。</span></p>
   <p class="story-search"><span>从需要的性能出发，</span><span>用 AI 寻找值得验证的新材料。</span></p>
@@ -163,6 +183,31 @@ menu.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{menu.open=
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus()}});
 document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false});
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const specimenButton = stage.querySelector('.specimen-toggle');
+let specimenEnabled = !motion.matches;
+let specimenStarted = specimenEnabled;
+let specimenVisible = true;
+function updateSpecimen() {
+  const playing = specimenEnabled && specimenVisible && !document.hidden;
+  const state = playing ? 'playing' : specimenStarted ? 'paused' : 'still';
+  if (stage.dataset.specimen !== state) stage.dataset.specimen = state;
+  specimenButton.hidden = !specimenVisible;
+  specimenButton.dataset.paused = String(!specimenEnabled);
+  const label = specimenEnabled ? '暂停材料动画' : '播放材料动画';
+  specimenButton.setAttribute('aria-label', label);
+  specimenButton.title = label;
+}
+specimenButton.addEventListener('click', () => {
+  specimenEnabled = !specimenEnabled;
+  specimenStarted = true;
+  updateSpecimen();
+});
+document.addEventListener('visibilitychange', updateSpecimen);
+motion.addEventListener('change', () => {
+  specimenEnabled = !motion.matches;
+  specimenStarted = specimenEnabled;
+  updateSpecimen();
+});
 let scheduled = false, userPaused = false, inView = false;
 const clamp = n => Math.max(0, Math.min(n, 1));
 const smooth = n => {const t=clamp(n);return t*t*(3-2*t)};
@@ -176,6 +221,11 @@ function paint() {
   scheduled=false;
   const y = Math.min(pinDistance,Math.max(0,-intro.getBoundingClientRect().top));
   const p = motion.matches ? 0 : y / pinDistance;
+  const showSpecimen = motion.matches ? scrollY < sh * .7 : p < .22;
+  if (showSpecimen !== specimenVisible) {
+    specimenVisible = showSpecimen;
+    updateSpecimen();
+  }
   const lift=smooth(p/.31), gap=smooth((p-.09)/.48), slide=clamp((p-.36)/.64);
   const set=(name,value)=>stage.style.setProperty(name,value);
   set('--head-y',(-sh*.27*lift).toFixed(2)+'px');
@@ -224,7 +274,7 @@ function followLegacySection(){
 }
 window.addEventListener('hashchange',followLegacySection);
 followLegacySection();
-measure();paint();filmLabel();
+measure();paint();updateSpecimen();filmLabel();
 </script><script type="module">
  import { getIcpRecordNumber, ICP_RECORD_URL } from '/platform/compliance.mjs';
  const icpLink = document.querySelector('.icp');
