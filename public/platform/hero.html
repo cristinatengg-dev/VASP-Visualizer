@@ -76,9 +76,14 @@ h2{margin:0;font-weight:550;letter-spacing:-.065em;line-height:1.24;font-size:cl
 .intro-head h1{max-width:none;font-size:clamp(32px,3.6vw,68px);font-weight:490;letter-spacing:-.062em;line-height:1.3;color:#191919}
 .intro-head h1 span{display:block;white-space:nowrap}.intro-head h1 .continuation{font-size:1em;line-height:1.37}
 .specimen-layers,.cut-half,.evidence-bed{position:absolute;inset:0;margin:0;pointer-events:none}
-.specimen-layers{z-index:2}.cut-half{background:#fff;will-change:transform}
+/* Cover sizing depends on height as well as width on tall screens. */
+.specimen-layers { z-index:2; --crystal:url('/platform/media/hero-4002040cf139.webp'); }
+@media (min-width:1280px), (min-height:900px), (min-resolution:1.5dppx) {
+  .specimen-layers { --crystal:url('/platform/media/hero-93b337ad011d.webp'); }
+}
+.cut-half{background:#fff;will-change:transform}
 .cut-half::before{content:"";display:block;position:absolute;inset:0;background:var(--crystal) 50% 48% / cover no-repeat;transform:scale(var(--art-scale,1));transform-origin:57% 55%}
-.cut-half::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 65% 55% at 8% 19%,rgba(255,255,255,.98) 0%,rgba(255,255,255,.91) 32%,rgba(255,255,255,.58) 56%,rgba(255,255,255,0) 87%)}
+.cut-half::after{content:"";position:absolute;inset:0;opacity:var(--head-opacity,1);background:radial-gradient(ellipse 62% 44% at 8% 20%,rgba(255,255,255,.97) 0%,rgba(255,255,255,.88) 32%,rgba(255,255,255,.4) 56%,transparent 85%)}
 .cut-left{clip-path:polygon(0 0,83% 0,46.2% 100%,0 100%);transform:translate3d(var(--left-x,0%),var(--left-y,0%),0)}
 .cut-right{clip-path:polygon(82.85% 0,100% 0,100% 100%,46.05% 100%);transform:translate3d(var(--right-x,0%),var(--right-y,0%),0)}
 .evidence-bed{z-index:0;display:grid;place-items:center;background:#131313;overflow:hidden}
@@ -137,7 +142,7 @@ h2{margin:0;font-weight:550;letter-spacing:-.065em;line-height:1.24;font-size:cl
 <main id="main"><section class="intro" aria-labelledby="hero-title"><div class="stage">
 <div class="intro-head"><h1 id="hero-title"><span>材料构成世界。</span><span class="continuation">AI 正在改变我们发现新材料的方式。</span></h1></div>
 <div class="evidence-bed" aria-label="材料研究影像"><img class="bed-texture" src="/platform/media/hero-c42df0e52021.webp" alt=""><div class="evidence-window"><div class="evidence-strip"><img src="/platform/media/hero-409573e5e22b.webp" alt="材料试样压入测试"><img src="/platform/media/hero-79ba1666255b.webp" alt="拉伸试样"><img src="/platform/media/hero-58e7ac6e7d39.webp" alt="扭转后的金属试样"><img src="/platform/media/hero-046f9bb9ec9d.webp" alt="材料晶粒组织"><img src="/platform/media/hero-f80b6b12d812.webp" alt="抛光试样"></div></div></div>
-<div class="specimen-layers" aria-hidden="true" style="--crystal:url('/platform/media/hero-bdc405ef3e99.webp')"><div class="cut-half cut-left"></div><div class="cut-half cut-right"></div></div>
+<div class="specimen-layers" aria-hidden="true"><div class="cut-half cut-left"></div><div class="cut-half cut-right"></div></div>
 <button type="button" class="specimen-toggle" hidden aria-label="播放材料动画"></button>
 <div class="story-captions">
   <p class="story-need"><span>更轻的结构，更持久的电池，更高效的散热。</span><span>下一代产品，对材料提出新的要求。</span></p>
