@@ -8,7 +8,7 @@
 
 | 项目名 | EliangMat AI |
 |--------|----------------------------------|
-| 域名 | https://eliangai.com（主域）；https://scivisualizer.com（原域保留） |
+| 域名 | https://eliangai.com（官网）和 scivisualizer.com（含 www，网页 301 到官网） |
 | 服务器 | 腾讯云轻量应用服务器（上海） |
 | 服务器 IP | 118.25.15.120 |
 | 服务器用户 | deploy（部署）/ ubuntu（系统默认用户） |
@@ -19,6 +19,8 @@
 ---
 
 ## 技术架构
+
+> 2026-12-24 域名更新。正式环境用 `node scripts/platform/render-domain-ingress.cjs activate` 生成入口配置。旧域名仍需 DNS 和 HTTPS 证书，以便将网页按原路径和查询参数直接 301 到 https://eliangai.com 。保留旧域 HTTPS 的 `/api/` 以兼容已有会话。站点地图仅列出官网公开页面。站点验证文件按主机名放在服务器 `ssl/acme-webroot/verification/<host>/`，不提交到 Git。
 
 > 2026-09-28 更新：当前生产使用 `Dockerfile.platform` / `docker-compose.platform.yml` 的独立 platform 服务，经 `.config/platform-nginx.conf` 代理；平台数据保存在 `.data/platform`。下方旧架构与旧部署脚本只作历史参考，不可直接用于现平台更新。新域名已激活，网站备案号为 `浙ICP备2026000780号-3`，旧域为 `浙ICP备2026000780号-2`。当前发布与回退记录见 `docs/testing/ELIANGAI_ACTIVATION_2026-09-28.md`。
 
@@ -222,12 +224,15 @@ Host 118.25.15.120
 
 ```bash
 # 验证 API 健康状态
-curl https://scivisualizer.com/api/health
-# 预期返回: {"ok":true}
+curl https://eliangai.com/api/health
+# 预期返回 {"ok":true,"service":"eliangmat-platform"}
 
 # 验证 HTTPS 网站
-curl -I https://scivisualizer.com
-# 预期: HTTP/2 200
+curl -I https://eliangai.com/
+curl -I https://eliangai.com/sitemap.xml
+# 以上都应返回 200
+curl -I 'https://www.scivisualizer.com/terms-of-service?from=search'
+# 预期 301 直达 https://eliangai.com/terms-of-service?from=search
 
 # 验证容器状态（需 SSH 到服务器）
 docker compose ps
@@ -240,6 +245,7 @@ docker compose ps
 |------|---------|------|------|
 | 2026-07-17 | 新服务器 GitHub pull + Docker 重建 | ✅ 成功 | 118.25.15.120 三容器 Up，API 正常 |
 | 2026-09-28 | 已有 Git 快进 + platform 镜像更新 + Nginx reload | ✅ 成功 | eliangai.com 正式开通，旧域保留；配置、平台数据、证书均备份保留 |
+| 2026-12-24 | 备份入口配置并平滑重载 Nginx | 成功 | 两个旧站地址的网页均 301 到 eliangai.com。源站 50 项和公网 35 项检查通过，未重启平台。 |
 
 ---
 
